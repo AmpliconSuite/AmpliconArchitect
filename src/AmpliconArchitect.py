@@ -60,7 +60,7 @@ else:
 
 import global_names
 
-__version__ = "1.6.r2"
+__version__ = "1.6.r3"
 
 parser = argparse.\
 ArgumentParser(description="Reconstruct Amplicons connected to listed intervals.")
