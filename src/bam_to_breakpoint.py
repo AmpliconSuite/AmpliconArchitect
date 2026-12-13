@@ -24,6 +24,7 @@ import math
 import copy
 from collections import defaultdict
 import clarabel_solver
+import cstats_io
 import sys
 import numpy as np
 from scipy import stats
@@ -412,9 +413,8 @@ class bam_to_breakpoint():
                     wc_10000_median, wc_10000_avg, wc_10000_std, wc_300_median, wc_300_avg, wc_300_std,
                     len(wc_ws_filter)))
             if write_coverage_stats:
-                coverage_stats_file = open(hg.DATA_REPO + "/coverage.stats", 'a')
-                coverage_stats_file.write(os.path.abspath(self.bamfile.filename.decode('utf-8')) + '\t' + '\t'.join(map(str, rstats)) + '\n')
-                coverage_stats_file.close()
+                cstats_io.append_line(hg.DATA_REPO + "/coverage.stats",
+                                      os.path.abspath(self.bamfile.filename.decode('utf-8')) + '\t' + '\t'.join(map(str, rstats)) + '\n')
 
         r = rstats
         if self.downsample < 0 or self.downsample > self.basic_stats[0]:

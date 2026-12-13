@@ -64,6 +64,7 @@ if args.random_seed:
     global_names.SEED = None
 
 import bam_to_breakpoint as b2b
+import cstats_io
 from breakpoint_graph import *
 
 
@@ -80,23 +81,20 @@ if args.cbam is not None:
 cbed = args.cbed
 
 
-coverage_stats_file = open(hg.DATA_REPO + "/coverage.stats")
 cstats = None
 cb = bamFile
 if cbam is not None:
     cb = cbam
 
-for l in coverage_stats_file:
-    ll = l.strip().split()
+for entry_bam, entry_stats in cstats_io.read_entries(hg.DATA_REPO + "/coverage.stats"):
     bamfile_pathname = str(cb.filename.decode())
-    if ll[0] == os.path.abspath(bamfile_pathname):
+    if entry_bam == os.path.abspath(bamfile_pathname):
         bamfile_filesize = os.path.getsize(bamfile_pathname)
 
-        cstats = tuple(map(float, ll[1:]))
+        cstats = entry_stats
         if len(cstats) < 15 or cstats[13] != 3 or bamfile_filesize != int(cstats[14]):  # 3 is default sdevs
             cstats = None
 
-coverage_stats_file.close()
 coverage_windows=None
 if cbed is not None:
     coverage_windows=hg.interval_list(cbed, 'bed')
