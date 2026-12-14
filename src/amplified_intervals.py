@@ -40,6 +40,7 @@ import time
 import numpy as np
 import pysam
 
+import cstats_io
 import global_names
 
 start_time = time.time()
@@ -139,20 +140,15 @@ if args.bam != "":
     cstats = None
     cb = bamFile
     if os.path.exists(os.path.join(hg.DATA_REPO, "coverage.stats")) and not args.no_cstats:
-        coverage_stats_file = open(os.path.join(hg.DATA_REPO, "coverage.stats"))
-        for l in coverage_stats_file:
-            ll = l.strip().split()
-            if not ll:
-                continue
+        for entry_bam, entry_stats in cstats_io.read_entries(os.path.join(hg.DATA_REPO, "coverage.stats")):
             bamfile_pathname = str(cb.filename.decode())
-            if ll[0] == os.path.abspath(bamfile_pathname):
+            if entry_bam == os.path.abspath(bamfile_pathname):
                 bamfile_filesize = os.path.getsize(bamfile_pathname)
 
-                cstats = tuple(map(float, ll[1:]))
+                cstats = entry_stats
                 if len(cstats) < 15 or cstats[13] != 3 or bamfile_filesize != int(cstats[14]) or any(np.isnan(cstats)):
                     cstats = None
 
-        coverage_stats_file.close()
 
     bamFileb2b = b2b.bam_to_breakpoint(bamFile, coverage_stats=cstats, write_coverage_stats=not args.no_cstats)
 

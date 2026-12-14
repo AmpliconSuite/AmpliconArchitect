@@ -238,6 +238,7 @@ if holdovers and not args.reuse_intermediate_files and not args.runmode == "SVVI
 logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "Loading libraries and reference annotations for: " + args.ref)
 import ref_util as hg
 import bam_to_breakpoint as b2b
+import cstats_io
 import external_data_handler as exdh
 
 logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "Initiating bam_to_breakpoint object for: " + args.bam)
@@ -268,22 +269,16 @@ if args.no_cstats:
     logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "--no_cstats was set. Will not attempt to read or write coverage.stats info")
 
 if os.path.exists(os.path.join(hg.DATA_REPO, "coverage.stats")) and not args.no_cstats:
-    coverage_stats_file = open(os.path.join(hg.DATA_REPO, "coverage.stats"))
-    for l in coverage_stats_file:
-        ll = l.strip().split()
-        if not ll:
-            continue
+    for entry_bam, entry_stats in cstats_io.read_entries(os.path.join(hg.DATA_REPO, "coverage.stats")):
         bamfile_pathname = str(cb.filename.decode())
-        if ll[0] == os.path.abspath(bamfile_pathname):
+        if entry_bam == os.path.abspath(bamfile_pathname):
             bamfile_filesize = os.path.getsize(bamfile_pathname)
-            cstats = tuple(map(float, ll[1:]))
+            cstats = entry_stats
             if len(cstats) < 15 or int(round(cstats[11])) != args.pair_support_min:
                 cstats = None
             elif cstats[13] != args.insert_sdevs or bamfile_filesize != int(cstats[14]) or any(np.isnan(cstats)):
                 cstats = None
 
-
-    coverage_stats_file.close()
 
 if cstats:
     logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "Reusing cstats from " + str(os.path.join(hg.DATA_REPO, "coverage.stats")))
