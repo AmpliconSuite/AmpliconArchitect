@@ -24,6 +24,7 @@ import math
 import copy
 from collections import defaultdict
 import clarabel_solver
+import cstats_io
 import sys
 import numpy as np
 from scipy import stats
@@ -412,9 +413,8 @@ class bam_to_breakpoint():
                     wc_10000_median, wc_10000_avg, wc_10000_std, wc_300_median, wc_300_avg, wc_300_std,
                     len(wc_ws_filter)))
             if write_coverage_stats:
-                coverage_stats_file = open(hg.DATA_REPO + "/coverage.stats", 'a')
-                coverage_stats_file.write(os.path.abspath(self.bamfile.filename.decode('utf-8')) + '\t' + '\t'.join(map(str, rstats)) + '\n')
-                coverage_stats_file.close()
+                cstats_io.append_line(hg.DATA_REPO + "/coverage.stats",
+                                      os.path.abspath(self.bamfile.filename.decode('utf-8')) + '\t' + '\t'.join(map(str, rstats)) + '\n')
 
         r = rstats
         if self.downsample < 0 or self.downsample > self.basic_stats[0]:
@@ -967,7 +967,7 @@ class bam_to_breakpoint():
                 d2reads[(a.query_name, a.is_read1, a.is_reverse, not secondary)] = a
 
         dpairs = defaultdict(lambda: [], {})
-        for aa in rSet:
+        for aa in sorted(rSet):
             if aa in multi_r:
                 continue
             a1 = d1reads[aa]
@@ -2442,7 +2442,7 @@ class bam_to_breakpoint():
         if len(ilist0) >= 10:
             lenlist = len(ilist0)
         all_msv_cat = reduce(lambda x, y: x+y, all_msv, [])
-        oncolist = ','.join(set([a[1].info['Name'] for a in ilist.intersection(hg.oncogene_list)]))+','
+        oncolist = ','.join(sorted(set([a[1].info['Name'] for a in ilist.intersection(hg.oncogene_list)])))+','
         istr = ','.join([i.chrom + ':' + str(i.start) + '-' + str(i.end) for i in ilist])
         summary_logger.info("TotalIntervalSize = " + str(sum([a.size() for a in ilist])))
         summary_logger.info("AmplifiedIntervalSize = " + str(sum([seqlist[si].v2.pos - seqlist[si].v1.pos for si in range(n) if res[si] >= 2.5])))

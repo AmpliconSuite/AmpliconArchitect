@@ -40,6 +40,7 @@ import time
 import numpy as np
 import pysam
 
+import cstats_io
 import global_names
 
 start_time = time.time()
@@ -139,20 +140,15 @@ if args.bam != "":
     cstats = None
     cb = bamFile
     if os.path.exists(os.path.join(hg.DATA_REPO, "coverage.stats")) and not args.no_cstats:
-        coverage_stats_file = open(os.path.join(hg.DATA_REPO, "coverage.stats"))
-        for l in coverage_stats_file:
-            ll = l.strip().split()
-            if not ll:
-                continue
+        for entry_bam, entry_stats in cstats_io.read_entries(os.path.join(hg.DATA_REPO, "coverage.stats")):
             bamfile_pathname = str(cb.filename.decode())
-            if ll[0] == os.path.abspath(bamfile_pathname):
+            if entry_bam == os.path.abspath(bamfile_pathname):
                 bamfile_filesize = os.path.getsize(bamfile_pathname)
 
-                cstats = tuple(map(float, ll[1:]))
+                cstats = entry_stats
                 if len(cstats) < 15 or cstats[13] != 3 or bamfile_filesize != int(cstats[14]) or any(np.isnan(cstats)):
                     cstats = None
 
-        coverage_stats_file.close()
 
     bamFileb2b = b2b.bam_to_breakpoint(bamFile, coverage_stats=cstats, write_coverage_stats=not args.no_cstats)
 
@@ -161,34 +157,34 @@ if args.bam != "":
     global_median_cov = bamFileb2b.median_coverage()[0]
     global_median_cov_time = time.time() - global_median_cov_start
     logging.info("Global median coverage calculation took {:.2f} seconds".format(global_median_cov_time))
+    if global_median_cov == 0:
+        zero_coverage_error = global_names.ZERO_COVERAGE_ERROR.format(args.bam)
+        logging.error(zero_coverage_error)
+        if args.logfile:  # logging only writes to the file in this case, so also tell the user directly
+            sys.stderr.write("ERROR: {}\n".format(zero_coverage_error))
+        sys.exit(1)
 
     pre_int_list = []
     filtered_count = 0
     interval_processing_start = time.time()
 
     for r in rdList:
-        try:
-            # OPTIMIZATION: Compute interval median coverage once and reuse
-            interval_median_cov = bamFileb2b.median_coverage(refi=r)[0]
-            chrom_cov_ratio = interval_median_cov / global_median_cov
+        # OPTIMIZATION: Compute interval median coverage once and reuse
+        interval_median_cov = bamFileb2b.median_coverage(refi=r)[0]
+        chrom_cov_ratio = interval_median_cov / global_median_cov
 
-            # print("chrom ratio " + r.chrom + " " + str(chrom_cov_ratio))
-            if float(r.info[-1]) > GAIN + 2 * max(1.0, chrom_cov_ratio) - 2 and chrom_cov_ratio > 0:
-                if r.size() < 10000000 or float(r.info[-1]) > 1.5 * GAIN:
-                    pre_int_list.append(r)
-                else:
-                    filtered_count += 1
-
-            elif float(r.info[-1]) > 1 and args.ref == "GRCh38_viral" and not r.chrom.startswith("chr"):
+        # print("chrom ratio " + r.chrom + " " + str(chrom_cov_ratio))
+        if float(r.info[-1]) > GAIN + 2 * max(1.0, chrom_cov_ratio) - 2 and chrom_cov_ratio > 0:
+            if r.size() < 10000000 or float(r.info[-1]) > 1.5 * GAIN:
                 pre_int_list.append(r)
-
             else:
                 filtered_count += 1
 
-        except ZeroDivisionError:
-            logging.error("zero division error", r.chrom, args.ref, float(r.info[-1]))
+        elif float(r.info[-1]) > 1 and args.ref == "GRCh38_viral" and not r.chrom.startswith("chr"):
+            pre_int_list.append(r)
+
+        else:
             filtered_count += 1
-            continue
 
     interval_processing_time = time.time() - interval_processing_start
     bam_filter_total_time = time.time() - bam_filter_start

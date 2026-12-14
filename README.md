@@ -8,6 +8,7 @@ Installation instructions for AmpliconArchitect are provided here, but to prepar
 ### Changelog:
 
 ### 2026 updates
+- `1.6.r3` makes the reported breakpoint homology sequence and the `OncogenesAmplified` lists identical across runs (they previously could change with Python's per-process string hashing). `amplified_intervals.py` and AA now stop with a clear error when the sample's median coverage is 0, instead of finishing with no amplicons.
 - `1.6.r2` imports Mosek only when the Mosek solver runs, so AA no longer crashes at startup if the Mosek Python package is missing.
 - `1.6.r1` makes read downsampling deterministic across runs by replacing Python's randomized read-name hash with CRC32.
 - `1.6.r0` adds the following:

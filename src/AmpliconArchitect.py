@@ -60,7 +60,7 @@ else:
 
 import global_names
 
-__version__ = "1.6.r2"
+__version__ = "1.6.r3"
 
 parser = argparse.\
 ArgumentParser(description="Reconstruct Amplicons connected to listed intervals.")
@@ -238,6 +238,7 @@ if holdovers and not args.reuse_intermediate_files and not args.runmode == "SVVI
 logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "Loading libraries and reference annotations for: " + args.ref)
 import ref_util as hg
 import bam_to_breakpoint as b2b
+import cstats_io
 import external_data_handler as exdh
 
 logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "Initiating bam_to_breakpoint object for: " + args.bam)
@@ -268,22 +269,16 @@ if args.no_cstats:
     logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "--no_cstats was set. Will not attempt to read or write coverage.stats info")
 
 if os.path.exists(os.path.join(hg.DATA_REPO, "coverage.stats")) and not args.no_cstats:
-    coverage_stats_file = open(os.path.join(hg.DATA_REPO, "coverage.stats"))
-    for l in coverage_stats_file:
-        ll = l.strip().split()
-        if not ll:
-            continue
+    for entry_bam, entry_stats in cstats_io.read_entries(os.path.join(hg.DATA_REPO, "coverage.stats")):
         bamfile_pathname = str(cb.filename.decode())
-        if ll[0] == os.path.abspath(bamfile_pathname):
+        if entry_bam == os.path.abspath(bamfile_pathname):
             bamfile_filesize = os.path.getsize(bamfile_pathname)
-            cstats = tuple(map(float, ll[1:]))
+            cstats = entry_stats
             if len(cstats) < 15 or int(round(cstats[11])) != args.pair_support_min:
                 cstats = None
             elif cstats[13] != args.insert_sdevs or bamfile_filesize != int(cstats[14]) or any(np.isnan(cstats)):
                 cstats = None
 
-
-    coverage_stats_file.close()
 
 if cstats:
     logging.info("#TIME " + '%.3f\t'%(time() - TSTART) + "Reusing cstats from " + str(os.path.join(hg.DATA_REPO, "coverage.stats")))
@@ -311,6 +306,10 @@ bamFileb2b = b2b.bam_to_breakpoint(bamFile, sample_name=outName, num_sdevs=args.
                                    sensitivems=(args.sensitivems == 'True'), span_coverage=(args.cbam is None), tstart=TSTART,
                                    ext_dnlist=ext_dnlist, foldback_pair_support_min=args.foldback_pair_support_min,
                                    write_coverage_stats=not args.no_cstats, solver=args.solver)
+if bamFileb2b.median_coverage()[0] == 0:
+    logging.error(global_names.ZERO_COVERAGE_ERROR.format(args.bam))
+    sys.exit(1)
+
 logging.info("Pair support requirement: " + str(bamFileb2b.pair_support))
 segments = []
 
@@ -409,7 +408,7 @@ for ig in irdgroups:
     ilist1 = hg.interval_list([a[0] for a in ilist.merge_clusters()])
     istr = ','.join([i.chrom + ':' + str(i.start) + '-' + str(i.end) for i in ilist1])
     summary_logger.info("Intervals = " + str(istr))
-    oncolist = ','.join(set([a[1].info['Name'] for a in ilist1.intersection(hg.oncogene_list)]))+','
+    oncolist = ','.join(sorted(set([a[1].info['Name'] for a in ilist1.intersection(hg.oncogene_list)])))+','
     summary_logger.info("OncogenesAmplified = " + str(oncolist))
     amplicon_name = outName + '_amplicon' + str(amplicon_id)
     if args.runmode in ['FULL', 'CYCLES', 'BPGRAPH']:
